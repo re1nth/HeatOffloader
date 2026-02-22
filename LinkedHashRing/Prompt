@@ -1,0 +1,36 @@
+I want you to accomplish the following in this module -
+
+Use python as the programming language.
+
+Imagine a distributed database setup, where the data is distributed into multiple nodes across using the partition key.
+
+This particular module/service does the following -
+
+1. Ring service
+a. It maintains a consistent hashing ring object whose state will be updated on a regular basis.
+b. So, from the client during the read/write time, given a partition key, this will compute the hash of the partition key and 
+will provide the mapping to the corresponding node in the ring based on consistent hashing algorithm.
+c. If there are any new nodes added or removed, this will receive a signal on the same and update the object.
+d. Structure of this 
+
+2. Health check ping
+a. There will be health check pings at regular intervals to find out which nodes are alive and which are dead and send a signal to the node state maintainer.
+b. This also gets to maintain the number of keys persisted by a given Database in the ring. If the keys persisted are higher than a threshold,
+then we send a signal to split the node into two to the binary fission module.
+c. If we find out a specific node is down, we hit 3 times again and check if it is really down. If it is really down, since disks aren't attached 
+stickily to a given node, we send a signal to node spawner service to spin up a new node.
+
+3. Binary Fission
+a. Once we receive a signal for fission, we send a signal to the node spawner and wait for the success response.
+b. Once we get a success response(WAL checkpoint is same), we will immediately update the ring service with the newly created node
+
+4. Load Checker
+a. For every given node, we will track the load/traffic as a time series graph.
+b. If for a given node, the traffic has exceeded a given limit or increasing a bit.
+
+5. Node spawner
+Once this receives a signal to spawn a new node, corresponding to a given node
+a. Create a new node and ensure it is up and running.
+b. Ensure that the WAL from the node to be split, is synced to this newly created node
+c. The newly created node replays all the operations in the WAL log
+d. We will check at regular intervals, if they are in sync.
