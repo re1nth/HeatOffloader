@@ -11,7 +11,8 @@ a. It maintains a consistent hashing ring object whose state will be updated on 
 b. So, from the client during the read/write time, given a partition key, this will compute the hash of the partition key and 
 will provide the mapping to the corresponding node in the ring based on consistent hashing algorithm.
 c. If there are any new nodes added or removed, this will receive a signal on the same and update the object.
-d. Structure of this 
+d. Structure of this ring object be like HashSpace -> Array of Nodes
+e. In this list, the first object is the primary node and the trailing objects are of type secondary.
 
 2. Health check ping
 a. There will be health check pings at regular intervals to find out which nodes are alive and which are dead and send a signal to the node state maintainer.
@@ -23,14 +24,21 @@ stickily to a given node, we send a signal to node spawner service to spin up a 
 3. Binary Fission
 a. Once we receive a signal for fission, we send a signal to the node spawner and wait for the success response.
 b. Once we get a success response(WAL checkpoint is same), we will immediately update the ring service with the newly created node
+c. Ensure in the above signal, you also send the type of the node as primary.
 
-4. Load Checker
-a. For every given node, we will track the load/traffic as a time series graph.
-b. If for a given node, the traffic has exceeded a given limit or increasing a bit.
-
-5. Node spawner
+4. Node spawner/decommissioner
 Once this receives a signal to spawn a new node, corresponding to a given node
 a. Create a new node and ensure it is up and running.
 b. Ensure that the WAL from the node to be split, is synced to this newly created node
 c. The newly created node replays all the operations in the WAL log
 d. We will check at regular intervals, if they are in sync.
+e. Send a signal to the ring service to add the newly created node to the array of nodes in the ring object for the given hash space.
+Once this receives a signal to decommission a node, corresponding to a given node
+a. Send a signal to the ring service to remove the node from the array of nodes in the ring object for the given hash space.
+b. Then send a signal to that particular node to shutdown gracefully after waiting for a given time.
+
+5. Load Checker
+a. For every given node, we will track the load/traffic as a time series graph.
+b. If for a given node, the rate of read/write operations has exceeded a given limit, then we send a signal to the node spawner to spawn a new node of the same.
+c. If the load has come down very drastically than the baseline, then we send a signal to the node decommissioner to decommission that particular node.
+d. You send the signal of decommissioned node to the ring service, which will be removed from the array of nodes in the ring object for the given hash space.

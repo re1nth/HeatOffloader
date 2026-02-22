@@ -1,0 +1,2 @@
+1. Should the entire traffic be funnelled through the central service ?
+2. What happens in the case when the load balancing/routing happens at the IP level ?
